@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "_macros.html" import bar, hide_button with context %}
+{% block toolbar %}
+  <nav class="segmented" aria-label="Длина фразы">
+    <a href="{{ same_page(n=None) }}" {% if not n %}aria-current="true"{% endif %}>Все</a>
+    <a href="{{ same_page(n=1) }}" {% if n == 1 %}aria-current="true"{% endif %}>Слова</a>
+    <a href="{{ same_page(n=2) }}" {% if n == 2 %}aria-current="true"{% endif %}>Фразы из 2 слов</a>
+    <a href="{{ same_page(n=3) }}" {% if n == 3 %}aria-current="true"{% endif %}>Фразы из 3 слов</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="btn btn-outline btn-small" href="{{ u('export_csv', name='keywords') }}">Скачать CSV</a>
+
+{% endblock %}
+{% block content %}
+<header class="page-head">
+  <h1 class="page-title">Слова и фразы</h1>
+  <p class="page-lead">Частотные слова и словосочетания (n-граммы). Учитываются только существительные и прилагательные в начальной форме, без ссылок, подписей каналов и общих слов из stopwords_keywords.txt. Лишнее можно скрыть кнопкой «Скрыть».</p>
+</header>
+
+{% if keywords %}
+  <div class="table-wrap section" style="margin-top: 32px">
+    <table class="table">
+      <thead>
+        <tr><th>Слово или фраза</th><th>Упоминаний</th><th class="num">Сообщений</th><th class="num">Источников</th><th class="num">Вовлечённость на 100 просмотров</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for k in keywords %}
+          <tr>
+            <td class="name">{{ k.phrase }}</td>
+            <td>{{ bar(k.mentions, k.bar) }}</td>
+            <td class="num">{{ num(k.posts) }}</td>
+            <td class="num">{{ k.channels }}</td>
+            <td class="num">{{ num(k.er, 2) }}</td>
+            <td class="cell-action">{{ hide_button(k.phrase) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="table-foot">Показаны первые {{ keywords|length }}. Полный список в CSV.</p>
+  </div>
+{% else %}
+  <div class="empty">
+    <p class="empty-title">Слов и фраз пока нет</p>
+    <p class="empty-text">Список появится после обновления данных. Фраза попадает в список, если встречается хотя бы в трёх постах.</p>
+  </div>
+{% endif %}
+
+{% if hidden %}
+  <section class="section">
+    <h2 class="section-title">Скрытые слова и фразы</h2>
+    <p class="section-note" style="margin-bottom: 18px">Не показываются в списках, автоматических темах и трендах. Скрытое отдельное слово убирает и все фразы с ним.</p>
+    <table class="table" style="max-width: 40rem">
+      <tbody>
+        {% for h in hidden %}
+          <tr>
+            <td class="name">{{ h.phrase }}</td>
+            <td class="muted nowrap">скрыто {{ when(h.added_at) }}</td>
+            <td class="cell-action">
+              <form method="post" action="{{ url_for('keyword_unhide') }}" class="inline-form">
+                <input type="hidden" name="phrase" value="{{ h.phrase }}">
+                <input type="hidden" name="back" value="{{ request.full_path }}">
+                <button class="link-button" type="submit">Вернуть</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endif %}
+{% endblock %}

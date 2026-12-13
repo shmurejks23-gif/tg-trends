@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-head">
+  <h1 class="page-title">Каналы и группы</h1>
+  <p class="page-lead">
+    Источники для сбора. Для нового канала загружаются посты за {{ history_text(depth) }}, дальше
+    {% if config.UPDATE_INTERVAL_MIN %}каждые {{ config.UPDATE_INTERVAL_MIN }} минут{% else %}по кнопке «Обновить сейчас»{% endif %}
+    собираются новые посты и обновляются метрики за последние {{ config.REFRESH_HOURS }} часов.
+  </p>
+</header>
+
+<form class="add-form" method="post" action="{{ u('channel_add') }}">
+  <label for="usernames">Добавить канал или группу</label>
+  <div class="add-row">
+    <input class="input" id="usernames" name="usernames" autocomplete="off" required
+           placeholder="@channel или https://t.me/channel">
+    <button class="btn btn-primary" type="submit">Добавить</button>
+  </div>
+  <p class="hint">Можно вставить несколько через запятую или пробел. Закрытые каналы и группы, в которых вы состоите, добавляются из списка ваших чатов. У каналов с обсуждениями комментарии собираются автоматически отдельным источником.</p>
+  <p style="margin-top: 14px"><a class="btn btn-outline" href="{{ u('my_chats') }}">Выбрать из моих чатов</a></p>
+</form>
+
+{% if channels %}
+<form class="add-form" method="post" action="{{ u('channel_history') }}">
+  <label for="history-days">Загрузить старые посты</label>
+  <div class="add-row">
+    <select class="input select" id="history-days" name="days">
+      {% for value, label in HISTORY_OPTIONS %}
+        <option value="{{ value }}" {% if value == depth %}selected{% endif %}>За {{ label }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-outline" type="submit">Загрузить</button>
+  </div>
+  <p class="hint">Для всех активных источников догружаются посты старше уже собранных. Год истории крупного канала загружается несколько минут: Telegram отдаёт по 100 постов в секунду.</p>
+</form>
+{% endif %}
+
+{% if channels %}
+  <div class="table-wrap section" style="margin-top: 40px">
+    <table class="table">
+      <thead>
+        <tr><th>Источник</th><th>Тип</th><th class="num">Подписчиков</th><th class="num">Постов собрано</th><th class="nowrap">Собрано с</th><th class="nowrap">Последний пост</th><th>Состояние</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for c in channels %}
+          <tr>
+            <td class="name">
+              {{ source_name(c) }}
+              {% if source_url(c) %}<a class="sub" href="{{ source_url(c) }}" target="_blank" rel="noopener">{{ source_handle(c) }}</a>
+              {% else %}<span class="sub">{{ source_handle(c) }}</span>{% endif %}
+            </td>
+            <td>{{ source_kind(c) }}</td>
+            <td class="num">{{ num(c.subscribers) }}</td>
+            <td class="num">{{ num(c.posts) }}</td>
+            <td class="nowrap">{{ day(c.first_post) }}</td>
+            <td class="nowrap">{{ when(c.last_post) if c.last_post else '—' }}</td>
+            <td>
+              {% if c.error %}<span class="state-error">{{ c.error }}</span>
+              {% elif not c.active %}<span class="state-off">Сбор отключён</span>
+              {% elif not c.collected_at %}Ждёт первого сбора
+              {% elif (c.history_loaded or 0) < (c.history_days or 0) %}Загружается история за {{ history_text(c.history_days) }}
+              {% else %}Собирается{% endif %}
+            </td>
+            <td>
+              <div class="actions">
+                <form method="post" action="{{ u('channel_toggle', channel_id=c.id) }}">
+                  <button class="link-button" type="submit">{{ 'Отключить' if c.active else 'Включить' }}</button>
+                </form>
+                <form method="post" action="{{ u('channel_delete', channel_id=c.id) }}"
+                      data-confirm="Удалить «{{ source_name(c) }}» вместе с собранными постами?">
+                  <button class="link-button is-quiet" type="submit">Удалить</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="empty">
+    <p class="empty-title">Список пуст</p>
+    <p class="empty-text">Добавьте первый источник, например @telegram. Сбор начнётся сразу после добавления.</p>
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_macros.html" import bar, hide_button, chart_block, trend_row, message_list, list_controls, reactions_table with context %}
+{% block content %}
+<a class="back" href="{{ u('topics_page') }}">Все темы</a>
+<header class="page-head" style="margin-top: 12px">
+  <h1 class="page-title">{{ name }}</h1>
+  {% if stats %}
+    <p class="page-lead">
+      {{ num(stats.posts) }} {{ plural(stats.posts, 'пост', 'поста', 'постов') }} {{ period_text(days) }}, это {{ num(stats.share) }}% всех постов.
+      Пишут {{ stats.channels }} {{ plural(stats.channels, 'источник', 'источника', 'источников') }}.
+      {% if stats.er is not none %}Вовлечённость {{ num(stats.er, 2) }} на 100 просмотров.{% endif %}
+    </p>
+  {% endif %}
+</header>
+
+{% if trend %}
+  <section class="section" style="margin-top: 36px">
+    <h2 class="section-title" style="margin-bottom: 14px">Прогноз</h2>
+    <div class="board" style="margin-top: 0">{{ trend_row(trend, link=False) }}</div>
+  </section>
+{% endif %}
+
+<section class="section">
+  {{ chart_block('Сообщения по времени', 'Сообщения на тему, интервал ' ~ timeline.hours ~ ' ' ~ plural(timeline.hours, 'час', 'часа', 'часов') ~ '. Последний интервал ещё не закончился.', timeline, ['сообщение', 'сообщения', 'сообщений'], {'topic': name}) }}
+</section>
+
+<div class="columns">
+  <section class="section">
+    <h2 class="section-title" style="margin-bottom: 18px">Частые слова и фразы в теме</h2>
+    <table class="table">
+      <thead><tr><th>Слово или фраза</th><th>Упоминаний</th><th></th></tr></thead>
+      <tbody>
+        {% for k in keywords %}<tr><td class="name">{{ k.phrase }}</td><td>{{ bar(k.mentions, k.bar) }}</td><td class="cell-action">{{ hide_button(k.phrase) }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="section">
+    <h2 class="section-title" style="margin-bottom: 18px">Где пишут</h2>
+    {% set top = channels[0].posts if channels else 1 %}
+    <table class="table">
+      <thead><tr><th>Источник</th><th>Постов</th></tr></thead>
+      <tbody>
+        {% for c in channels %}
+          <tr><td class="name"><a href="{{ same_page(source=c.id, page=None) }}">{{ source_name(c) }}</a><span class="sub">{{ source_handle(c) }}</span></td><td>{{ bar(c.posts, c.posts / top * 100) }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<section class="section">
+  <h2 class="section-title" style="margin-bottom: 18px">Реакции на сообщения темы</h2>
+  {{ reactions_table(reactions) }}
+</section>
+
+<section class="section" id="messages">
+  <h2 class="section-title" style="margin-bottom: 10px">Сообщения в теме</h2>
+  {{ list_controls(total, order, {'topic': name}) }}
+  {{ message_list(rows, total, page, pages, order, show_topic=False) }}
+</section>
+{% endblock %}

@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% from "_macros.html" import bar, chart_source, reactions_table with context %}
+{% block content %}
+<header class="page-head">
+  <h1 class="page-title">Аудитория</h1>
+  <p class="page-lead">Когда выходят сообщения, на какие темы подписчики реагируют активнее, кто пишет в группах и комментариях и чем интересуется.</p>
+</header>
+
+<div class="columns">
+  <section class="section">
+    <div class="chart-head">
+      <div>
+        <h2 class="section-title">Когда пишут</h2>
+        <p class="section-note">Число сообщений по часу публикации, местное время.</p>
+      </div>
+      {{ chart_source(u('api_hours'), {'metric': 'posts'}, 'Источник для графика «Когда пишут»') }}
+    </div>
+    <div class="chart" tabindex="0" style="height: 220px"
+         data-chart='{{ {"type": "columns", "labels": hours.labels, "values": hours.posts, "title": "Сообщений по часам", "unit": ["сообщение", "сообщения", "сообщений"]}|tojson }}'></div>
+  </section>
+  <section class="section">
+    <div class="chart-head">
+      <div>
+        <h2 class="section-title">Когда реагируют</h2>
+        <p class="section-note">Средняя вовлечённость на 100 просмотров по часу публикации.</p>
+      </div>
+      {{ chart_source(u('api_hours'), {'metric': 'er'}, 'Источник для графика «Когда реагируют»') }}
+    </div>
+    <div class="chart" tabindex="0" style="height: 220px"
+         data-chart='{{ {"type": "columns", "labels": hours.labels, "values": hours.er, "title": "Вовлечённость по часам", "digits": 2, "suffix": " на 100 просмотров"}|tojson }}'></div>
+  </section>
+</div>
+
+<section class="section" id="reactions">
+  <div class="section-head">
+    <div>
+      <h2 class="section-title">Какие реакции ставят</h2>
+      <p class="section-note">Все реакции {{ period_text(days) }} по типам. Кастомные реакции названы по эмодзи, на котором они основаны, платные — это реакции звёздами.</p>
+    </div>
+    <a class="btn btn-outline btn-small" href="{{ u('export_csv', name='reactions') }}">Скачать CSV</a>
+  </div>
+  {{ reactions_table(reactions, full=True) }}
+</section>
+
+<section class="section">
+  <h2 class="section-title">На какие темы реагируют</h2>
+  <p class="section-note" style="margin-bottom: 18px">Темы хотя бы с пятью сообщениями {{ period_text(days) }}, по вовлечённости на 100 просмотров. Считается по каналам: в группах Telegram не показывает просмотры.</p>
+  {% if topics %}
+    {% set top = topics[0].er %}
+    <table class="table">
+      <thead><tr><th>Тема</th><th>Вовлечённость</th><th class="num">Реакции на пост</th><th class="num">Репосты на пост</th><th class="num">Сообщений</th></tr></thead>
+      <tbody>
+        {% for t in topics %}
+          <tr>
+            <td class="name"><a href="{{ u('topic_page', name=t.topic) }}">{{ t.topic }}</a></td>
+            <td>{{ bar(t.er, t.er / top * 100, 2) }}</td>
+            <td class="num">{{ num(t.reactions, 1) }}</td>
+            <td class="num">{{ num(t.forwards, 1) }}</td>
+            <td class="num">{{ num(t.posts) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty-text">Недостаточно сообщений с просмотрами за выбранный период.</p>
+  {% endif %}
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <div>
+      <h2 class="section-title">Участники групп и комментаторы</h2>
+      <p class="section-note">Самые активные {{ profiles|length }}. Нажмите на участника, чтобы открыть все его сообщения, темы и места, где он пишет. Если публичного username нет, в скобках указано отображаемое имя.</p>
+    </div>
+    <a class="btn btn-outline btn-small" href="{{ u('export_csv', name='audience') }}">Скачать CSV</a>
+  </div>
+  {% if profiles %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Участник</th><th class="num">Сообщений</th><th>Где пишет</th><th>Главные интересы</th><th class="nowrap">Последнее сообщение</th></tr></thead>
+        <tbody>
+          {% for p in profiles %}
+            <tr>
+              <td class="name"><a class="person" href="{{ u('user_page', author=p.author) }}">{{ p.label }}</a></td>
+              <td class="num">{{ p.messages }}</td>
+              <td>
+                {% for pl in p.places[:2] %}{{ source_name(pl) }}{% if not loop.last %}, {% endif %}{% endfor %}
+                {% if p.places|length > 2 %}<span class="muted"> и ещё {{ p.places|length - 2 }}</span>{% endif %}
+              </td>
+              <td>
+                <div class="interest">{% for topic, share in p.interests[:3] %}<span>{{ topic }} {{ num(share) }}%</span>{% endfor %}</div>
+              </td>
+              <td class="nowrap">{{ when(p.last_date) }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty">
+      <p class="empty-text">Участники видны в группах и в комментариях к каналам. Добавьте группу на странице «Каналы» или дождитесь сбора комментариев к каналам с обсуждениями.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "_macros.html" import bar, hide_button, chart_block, reactions_table with context %}
+{% block content %}
+{% if not totals.channels %}
+  <header class="hero">
+    <h1 class="headline">Добавьте каналы, чтобы начать</h1>
+    <p class="hero-text">Укажите публичные каналы и группы Telegram. Приложение соберёт посты за последние {{ config.HISTORY_DAYS }} дней, найдёт темы и частые фразы и будет обновлять данные {% if config.UPDATE_INTERVAL_MIN %}каждые {{ config.UPDATE_INTERVAL_MIN }} минут{% else %}по кнопке «Обновить сейчас»{% endif %}.</p>
+    <p class="hero-meta"><a class="btn btn-primary" href="{{ u('channels_page') }}">Добавить каналы</a></p>
+  </header>
+{% elif not totals.posts %}
+  <header class="hero">
+    <h1 class="headline">{{ period_text(days)|capitalize }} постов нет</h1>
+    <p class="hero-text">Нажмите «Обновить сейчас», чтобы собрать свежие посты, или выберите период длиннее.</p>
+  </header>
+{% else %}
+  <header class="hero">
+    <h1 class="headline">
+      {% if rising|length == 1 %}Сейчас растёт: {{ rising[0] }}
+      {% elif rising %}Сейчас растут: {{ rising[:-1]|join(', ') }} и {{ rising[-1] }}
+      {% else %}Резких изменений нет{% endif %}
+    </h1>
+    {% if summary %}
+      <p class="hero-text">{{ summary }}</p>
+      <p class="source">{{ source_text(summary_source) }}</p>
+    {% endif %}
+    <p class="hero-meta">
+      {% if src != 'all' %}<span>{{ source_label }}</span>{% endif %}
+      <span>{{ totals.channels }} {{ plural(totals.channels, 'источник', 'источника', 'источников') }}</span>
+      <span>{{ num(totals.posts) }} {{ plural(totals.posts, 'пост', 'поста', 'постов') }} {{ period_text(days) }}</span>
+      <span>{{ num(totals.other / totals.posts * 100) }}% сообщений без конкретной темы</span>
+    </p>
+    {% if rising %}<p class="hero-meta"><a href="{{ u('trends_page') }}">Обоснование прогноза на странице трендов</a></p>{% endif %}
+  </header>
+
+  <div class="columns">
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">Темы</h2>
+          <p class="section-note">Доля сообщений {{ period_text(days) }} по темам, без общения и прочего.</p>
+        </div>
+        <a href="{{ u('topics_page') }}">Все темы</a>
+      </div>
+      <table class="table">
+        <thead><tr><th>Тема</th><th class="num">Постов</th><th>Доля</th></tr></thead>
+        <tbody>
+          {% set top_share = topics|map(attribute='share')|max if topics else 1 %}
+          {% for t in topics %}
+            <tr>
+              <td class="name"><a href="{{ u('topic_page', name=t.topic) }}">{{ t.topic }}</a></td>
+              <td class="num">{{ num(t.posts) }}</td>
+              <td>{{ bar(t.share, t.share / top_share * 100, 0, '%') }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">Частые слова и фразы</h2>
+          <p class="section-note">Сколько раз встречаются {{ period_text(days) }} после очистки текста.</p>
+        </div>
+        <a href="{{ u('keywords_page') }}">Весь список</a>
+      </div>
+      <table class="table">
+        <thead><tr><th>Слово или фраза</th><th>Упоминаний</th><th></th></tr></thead>
+        <tbody>
+          {% for k in keywords %}
+            <tr><td class="name">{{ k.phrase }}</td><td>{{ bar(k.mentions, k.bar) }}</td><td class="cell-action">{{ hide_button(k.phrase) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <h2 class="section-title">Реакции</h2>
+        <p class="section-note">Самые частые реакции {{ period_text(days) }}: на посты каналов, на сообщения в группах и на комментарии.</p>
+      </div>
+      <a href="{{ u('audience_page') }}#reactions">Все реакции</a>
+    </div>
+    {{ reactions_table(reactions) }}
+  </section>
+
+  <section class="section">
+    {{ chart_block('Сообщения по времени', 'Число сообщений, интервал ' ~ timeline.hours ~ ' ' ~ plural(timeline.hours, 'час', 'часа', 'часов') ~ '. Последний интервал ещё не закончился. Источник графика можно выбрать отдельно.', timeline, ['сообщение', 'сообщения', 'сообщений']) }}
+  </section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% from "_macros.html" import bar with context %}
+{% block toolbar %}
+  <span class="spacer"></span>
+  <a class="btn btn-outline btn-small" href="{{ u('export_csv', name='topics') }}">Скачать CSV</a>
+{% endblock %}
+{% block content %}
+<header class="page-head">
+  <h1 class="page-title">Темы</h1>
+  <p class="page-lead">У каждого сообщения одна тема из списка в topics.json. Языковая модель размечает часть сообщений с учётом сленга и сокращений, на этой разметке обучается классификатор, который размечает все остальные.</p>
+</header>
+
+{% if classifier %}
+  <section class="classifier" aria-label="Качество классификатора">
+    {% if classifier.mode == 'llm' %}
+      <p>Классификатор обучен на {{ num(classifier.train) }} сообщениях, размеченных моделью {{ classifier.model }}.</p>
+      {% if classifier.accuracy is not none %}
+        <div class="classifier-figures">
+          <div><b>{{ num(classifier.accuracy * 100) }}%</b><span>точность на отложенной выборке</span></div>
+          <div><b>{{ num(classifier.f1 * 100) }}%</b><span>macro F1</span></div>
+          <div><b>{{ num(classifier.test) }}</b><span>сообщений в отложенной выборке</span></div>
+        </div>
+      {% endif %}
+    {% else %}
+      <p>Языковая модель не подключена или успела разметить меньше {{ config.LABEL_MIN }} сообщений, поэтому классификатор обучен на словах-подсказках из topics.json. Сленг он распознаёт хуже. Размечено моделью: {{ num(classifier.llm_labels) }}.</p>
+    {% endif %}
+    <p class="source">Обучен {{ when(classifier.at) }}. С каждым обновлением модель размечает до {{ config.LABEL_PER_RUN }} новых сообщений, всего до {{ num(config.LABEL_MAX) }}.</p>
+  </section>
+{% endif %}
+
+{% if topics %}
+  <div class="table-wrap section" style="margin-top: 32px">
+    {% set top_share = topics|map(attribute='share')|max %}
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Тема</th><th class="num">Сообщений</th><th>Доля</th><th class="num">Каналов</th>
+          <th class="num">Просмотры на пост</th><th class="num">Реакции на пост</th><th class="num">Репосты на пост</th>
+          <th class="num">Вовлечённость на 100 просмотров</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in topics %}
+          <tr>
+            <td class="name {{ 'muted' if t.topic == OTHER }}"><a href="{{ u('topic_page', name=t.topic) }}">{{ t.topic }}</a></td>
+            <td class="num">{{ num(t.posts) }}</td>
+            <td>{{ bar(t.share, t.share / top_share * 100, 0, '%') }}</td>
+            <td class="num">{{ t.channels }}</td>
+            <td class="num">{{ num(t.views) }}</td>
+            <td class="num">{{ num(t.reactions, 1) }}</td>
+            <td class="num">{{ num(t.forwards, 1) }}</td>
+            <td class="num">{{ num(t.er, 2) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="table-foot">Всего {{ num(totals.posts) }} {{ plural(totals.posts, 'сообщение', 'сообщения', 'сообщений') }} {{ period_text(days) }}. Просмотры и вовлечённость считаются только по каналам: в группах Telegram не показывает просмотры.</p>
+  </div>
+{% else %}
+  <div class="empty">
+    <p class="empty-title">{{ period_text(days)|capitalize }} сообщений нет</p>
+    <p class="empty-text">Выберите период длиннее или нажмите «Обновить сейчас».</p>
+  </div>
+{% endif %}
+
+<section class="section">
+  <div class="section-head">
+    <div>
+      <h2 class="section-title">Темы, найденные автоматически</h2>
+      <p class="section-note">Посты за последние {{ config.CLUSTER_DAYS }} дней сгруппированы по похожести текста (TF-IDF и KMeans), без словаря. Название группе даёт языковая модель по ключевым словам и примерам постов.</p>
+    </div>
+    <a class="btn btn-outline btn-small" href="{{ u('export_csv', name='clusters') }}">Скачать CSV</a>
+  </div>
+  {% if clusters %}
+    <div class="clusters">
+      {% for c in clusters %}
+        <article class="cluster">
+          <div class="cluster-head">
+            <h3 class="cluster-name">{{ c.label }}</h3>
+            <span class="cluster-size">{{ num(c.size) }} {{ plural(c.size, 'пост', 'поста', 'постов') }}</span>
+          </div>
+          <ul class="terms" aria-label="Ключевые слова группы">
+            {% for term in c.terms %}<li>{{ term }}</li>{% endfor %}
+          </ul>
+          <details>
+            <summary>Примеры постов</summary>
+            {% for s in c.samples %}<p>{{ s }}</p>{% endfor %}
+          </details>
+          <p class="source">{{ 'Название по ключевым словам: модель недоступна' if c.label_source == 'template' else 'Название дала модель ' ~ c.label_source }}</p>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty">
+      <p class="empty-text">Для кластеризации нужно хотя бы 50 постов за последние {{ config.CLUSTER_DAYS }} дней.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

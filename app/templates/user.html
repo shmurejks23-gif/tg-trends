@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "_macros.html" import bar, chart_block, message_list, list_controls, reactions_table with context %}
+{% block content %}
+<a class="back" href="{{ u('audience_page') }}">Аудитория</a>
+<header class="page-head" style="margin-top: 12px">
+  <h1 class="page-title">{{ label }}</h1>
+  <p class="page-lead">
+    {% if username %}Username @{{ username }}{% if name %}, отображаемое имя {{ name }}{% endif %}.
+    {% elif name %}Публичного username нет, отображаемое имя {{ name }}.
+    {% else %}Ни username, ни имя не видны.{% endif %}
+  </p>
+  {% if profile %}
+    <p class="stats-line">
+      <span><b>{{ num(profile.messages) }}</b> {{ plural(profile.messages, 'сообщение', 'сообщения', 'сообщений') }} {{ period_text(days) }}</span>
+      <span>пишет в <b>{{ profile.places|length }}</b> {{ plural(profile.places|length, 'источнике', 'источниках', 'источниках') }}</span>
+      <span>первое {{ when(profile.first_date) }}</span>
+      <span>последнее {{ when(profile.last_date) }}</span>
+    </p>
+  {% endif %}
+</header>
+
+{% if profile %}
+  <div class="columns">
+    <section class="section">
+      <h2 class="section-title" style="margin-bottom: 18px">Темы сообщений</h2>
+      {% set top = profile.interests[0][1] if profile.interests else 1 %}
+      <table class="table">
+        <thead><tr><th>Тема</th><th>Доля сообщений</th></tr></thead>
+        <tbody>
+          {% for topic, share in profile.interests %}
+            <tr><td class="name"><a href="{{ u('topic_page', name=topic) }}">{{ topic }}</a></td><td>{{ bar(share, share / top * 100, 0, '%') }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    <section class="section">
+      <h2 class="section-title" style="margin-bottom: 18px">Где пишет</h2>
+      {% set top_place = profile.places[0].n if profile.places else 1 %}
+      <table class="table">
+        <thead><tr><th>Источник</th><th>Сообщений</th></tr></thead>
+        <tbody>
+          {% for pl in profile.places %}
+            <tr>
+              <td class="name"><a href="{{ same_page(source=pl.id, page=None) }}">{{ source_name(pl) }}</a><span class="sub">{{ source_handle(pl) }}</span></td>
+              <td>{{ bar(pl.n, pl.n / top_place * 100) }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <section class="section">
+    <h2 class="section-title" style="margin-bottom: 18px">Реакции на сообщения участника</h2>
+    {{ reactions_table(reactions) }}
+  </section>
+
+  <section class="section">
+    {{ chart_block('Активность по времени', 'Сообщения участника, интервал ' ~ timeline.hours ~ ' ' ~ plural(timeline.hours, 'час', 'часа', 'часов') ~ '.', timeline, ['сообщение', 'сообщения', 'сообщений'], {'author': author}) }}
+  </section>
+{% else %}
+  <div class="empty">
+    <p class="empty-text">{{ period_text(days)|capitalize }} у участника нет сообщений в выбранном источнике. Выберите период длиннее или другой источник.</p>
+  </div>
+{% endif %}
+
+<section class="section" id="messages">
+  <h2 class="section-title" style="margin-bottom: 10px">Сообщения</h2>
+  {{ list_controls(total, order, {'author': author}) }}
+  {{ message_list(rows, total, page, pages, order, show_author=False) }}
+</section>
+{% endblock %}

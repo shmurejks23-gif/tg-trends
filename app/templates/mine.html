@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<a class="back" href="{{ u('channels_page') }}">Каналы и группы</a>
+<header class="page-head" style="margin-top: 12px">
+  <h1 class="page-title">Мои чаты</h1>
+  <p class="page-lead">Каналы и группы, в которых состоит ваш аккаунт Telegram, включая закрытые. Отметьте нужные и нажмите «Добавить выбранные».</p>
+</header>
+
+<form class="toolbar" method="post" action="{{ u('my_chats_refresh') }}" style="margin-top: 24px">
+  <button class="btn btn-outline btn-small" type="submit">Обновить список</button>
+  <span class="toolbar-label">{% if updated %}Список получен {{ when(updated) }}{% else %}Список ещё не загружен{% endif %}</span>
+</form>
+
+
+{% if dialogs %}
+  <form method="post" action="{{ u('my_chats_add') }}">
+    <div class="table-wrap section" style="margin-top: 28px">
+      <table class="table">
+        <thead>
+          <tr><th class="check"><span class="visually-hidden">Выбрать</span></th><th>Название</th><th>Тип</th><th>Доступ</th><th class="num">Участников</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for d in dialogs %}
+            <tr>
+              <td class="check">
+                {% if d.added %}<input type="checkbox" checked disabled aria-label="Уже добавлен">
+                {% else %}<input type="checkbox" name="tg_id" value="{{ d.tg_id }}" id="d{{ d.tg_id }}">{% endif %}
+              </td>
+              <td class="name"><label for="d{{ d.tg_id }}">{{ d.title }}</label>{% if d.username %}<span class="sub">@{{ d.username }}</span>{% endif %}</td>
+              <td>{{ 'Канал' if d.kind == 'channel' else 'Группа' }}</td>
+              <td>{{ 'публичный' if d.username else 'закрытый' }}</td>
+              <td class="num">{{ num(d.members) }}</td>
+              <td class="muted">{{ 'Уже собирается' if d.added }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p style="margin-top: 20px"><button class="btn btn-primary" type="submit">Добавить выбранные</button></p>
+  </form>
+{% else %}
+  <div class="empty">
+    <p class="empty-title">Список чатов пуст</p>
+    <p class="empty-text">Нажмите «Обновить список». Для этого нужен вход в Telegram через python login.py. Список также обновляется при каждом сборе данных.</p>
+  </div>
+{% endif %}
+{% endblock %}

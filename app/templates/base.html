@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} | Тренд-монитор</title>
+  <link rel="icon" href="data:,">
+  <script>
+    try {
+      var theme = localStorage.getItem("theme") ||
+        (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.dataset.theme = theme;
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <div>
+      <a class="brand" href="{{ u('overview') }}">Тренд-монитор</a>
+      <p class="brand-sub">Анализ Telegram-каналов и групп</p>
+    </div>
+
+    <nav class="nav" aria-label="Разделы">
+      {% for endpoint, label in NAV %}
+        {% set current = request.endpoint == endpoint or (endpoint == 'topics_page' and request.endpoint == 'topic_page') %}
+        <a href="{{ u(endpoint) }}" {% if current %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+
+    <section class="sync" id="sync" data-finished="{{ status.finished_at or '' }}" aria-live="polite">
+      <p class="sync-when" id="sync-when">
+        {% if status.finished_text %}Обновлено {{ status.finished_text }}{% else %}Данные ещё не обновлялись{% endif %}
+      </p>
+      <p id="sync-next">
+        {% if status.next_text %}Следующее обновление {{ status.next_text }}{% elif not config.UPDATE_INTERVAL_MIN %}Автообновление выключено{% endif %}
+      </p>
+      <div class="sync-progress" id="sync-progress" hidden><div class="sync-bar" id="sync-bar"></div></div>
+      <p class="sync-stage" id="sync-stage">{{ status.stage if status.running }}</p>
+      <p class="sync-msg" id="sync-msg">{% if status.error %}Ошибка: {{ status.error }}{% elif status.warning %}{{ status.warning }}{% endif %}</p>
+      <button class="btn btn-primary" id="sync-run" type="button" {% if status.running %}disabled{% endif %}>
+        {{ 'Идёт обновление' if status.running else 'Обновить сейчас' }}
+      </button>
+      <button class="btn btn-outline" id="sync-reload" type="button" hidden>Показать новые данные</button>
+      <a class="btn btn-outline" href="{{ u('export_xlsx') }}">Скачать отчёт Excel</a>
+      <button class="link-button theme-toggle" id="theme-toggle" type="button">
+        <span class="when-light">Тёмная тема</span><span class="when-dark">Светлая тема</span>
+      </button>
+    </section>
+  </aside>
+
+  <main class="main" id="main">
+    {% if show_period or show_source %}
+      <div class="toolbar">
+        {% if show_period %}
+          <span class="toolbar-label" id="period-label">Период</span>
+          <nav class="segmented" aria-labelledby="period-label">
+            {% for value, label in PERIODS %}
+              <a href="{{ same_page(days=value, page=None) }}"
+                 {% if value == days %}aria-current="true"{% endif %}>{{ label }}</a>
+            {% endfor %}
+          </nav>
+        {% endif %}
+        <label class="toolbar-label" for="global-source">Источник</label>
+        <select class="input select source-select" id="global-source" data-navigate>
+          {% for value, label in source_options %}
+            <option value="{{ same_page(source=None if value == 'all' else value, page=None) }}"
+                    {% if value == (src|string) %}selected{% endif %}>{{ label }}</option>
+            {% if loop.index == 3 and source_options|length > 3 %}<option disabled>──────────</option>{% endif %}
+          {% endfor %}
+        </select>
+        {% block toolbar %}{% endblock %}
+      </div>
+    {% endif %}
+
+    {% for message in get_flashed_messages() %}
+      <p class="flash" role="status">{{ message }}</p>
+    {% endfor %}
+
+    {% block content %}{% endblock %}
+  </main>
+</div>
+<script src="{{ url_for('static', filename='charts.js') }}"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

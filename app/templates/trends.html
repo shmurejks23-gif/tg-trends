@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import trend_row with context %}
+{% block content %}
+<header class="page-head">
+  <h1 class="page-title">Тренды</h1>
+  <p class="page-lead">
+    Прогноз на ближайшие 24 часа. Последние {{ config.TREND_WINDOW_HOURS }} часов сравниваются со средним
+    за {{ config.TREND_BASELINE_WINDOWS }} предыдущих окна той же длины.
+    {% if src != 'all' %}Источник: {{ source_label }}. Прогноз для отдельного источника считается при открытии страницы, обоснование собирается по шаблону.
+    {% elif computed_at %}Рассчитано {{ when(computed_at) }}.{% endif %}
+  </p>
+</header>
+
+<div class="toolbar">
+  <nav class="segmented" aria-label="Что показывать">
+    <a href="{{ u('trends_page') }}" {% if kind == 'topic' %}aria-current="true"{% endif %}>Темы</a>
+    <a href="{{ u('trends_page', kind='keyword') }}" {% if kind == 'keyword' %}aria-current="true"{% endif %}>Слова и фразы</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="btn btn-outline btn-small" href="{{ u('export_csv', name='trends') }}">Скачать CSV</a>
+</div>
+
+{% if trends %}
+  <div class="board">
+    {% for t in trends %}{{ trend_row(t) }}{% endfor %}
+  </div>
+{% else %}
+  <div class="empty">
+    <p class="empty-title">Прогноза пока нет</p>
+    <p class="empty-text">Тренды рассчитываются после каждого обновления данных. Для прогноза нужны посты хотя бы за последние {{ config.TREND_WINDOW_HOURS * (config.TREND_BASELINE_WINDOWS + 1) }} часов.</p>
+  </div>
+{% endif %}
+
+<details class="method">
+  <summary>Как рассчитывается прогноз</summary>
+  <p>Для каждой темы и частой фразы считаются три сигнала: число постов в последнем окне, число крупных каналов, которые о ней пишут, и вовлечённость (реакции, репосты и комментарии на 100 просмотров).</p>
+  <ul>
+    <li>«Ожидается рост»: в последнем окне не меньше {{ config.TREND_MIN_MENTIONS }} постов, прирост не меньше {{ config.TREND_GROWTH_PCT }}% и вероятность от {{ config.TREND_PROBABILITY }}%.</li>
+    <li>«Спад»: число постов упало на {{ config.TREND_DROP_PCT }}% и больше.</li>
+    <li>Остальные темы считаются стабильными.</li>
+  </ul>
+  <p>Вероятность получается логистической функцией от прироста упоминаний, прироста вовлечённости, числа крупных каналов и объёма обсуждения. Крупными считаются каналы из верхних 20% по числу подписчиков или с числом подписчиков выше порога из настроек.</p>
+  <p>Текст обоснования строится из этих же чисел. Если подключена языковая модель, она переписывает факты связным текстом; ответ с числами, которых нет в фактах, отбрасывается.</p>
+</details>
+{% endblock %}

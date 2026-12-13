@@ -1,0 +1,154 @@
+{% macro bar(value, width, digits=0, suffix='') -%}
+  <div class="bar-cell">
+    <span class="value">{{ num(value, digits) }}{{ suffix }}</span>
+    <span class="bar-track"><span class="bar" style="width: {{ [width, 0]|max|round(1) }}%; display: block"></span></span>
+  </div>
+{%- endmacro %}
+
+{% macro chart_source(endpoint, params, label) -%}
+  <select class="input select chart-source" data-chart-source data-endpoint="{{ endpoint }}"
+          data-params='{{ dict(params, days=days)|tojson }}' aria-label="{{ label }}">
+    {% for value, name in source_options %}
+      <option value="{{ value }}" {% if value == (src|string) %}selected{% endif %}>{{ name }}</option>
+    {% endfor %}
+  </select>
+{%- endmacro %}
+
+{% macro timeline_chart(data, title, unit_forms, params={}) -%}
+  <div class="chart" tabindex="0" style="height: 260px"
+       data-chart='{{ {"type": "line", "labels": data.labels, "values": data['values'], "title": title, "unit": unit_forms, "hours": data.hours}|tojson }}'></div>
+  <details class="chart-table">
+    <summary>Показать данные таблицей</summary>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Начало интервала</th><th class="num">Сообщений</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </details>
+{%- endmacro %}
+
+{% macro chart_block(title, note, data, unit_forms, params={}) -%}
+  <div class="chart-head">
+    <div>
+      <h2 class="section-title">{{ title }}</h2>
+      <p class="section-note">{{ note }}</p>
+    </div>
+    {{ chart_source(u('api_timeline'), params, 'Источник для графика «' ~ title ~ '»') }}
+  </div>
+  {{ timeline_chart(data, title, unit_forms) }}
+{%- endmacro %}
+
+{% macro message_list(rows, total, page, pages, order, show_topic=True, show_author=True) -%}
+  <div class="posts">
+    {% for p in rows %}
+      <article class="post">
+        <div class="post-meta">
+          <strong>{{ source_name(p) }}</strong>
+          {% if show_author and p.author %}<a href="{{ u('user_page', author=p.author) }}">{{ author_label(p.author_username, p.author_name) }}</a>{% endif %}
+          <span>{{ when(p.date) }}</span>
+          {% if show_topic and p.topic %}<a class="post-topic" href="{{ u('topic_page', name=p.topic) }}">{{ p.topic }}</a>{% endif %}
+          {% if p.views is not none %}<span>{{ num(p.views) }} просмотров</span>{% endif %}
+          {% if p.forwards %}<span>{{ num(p.forwards) }} {{ plural(p.forwards, 'репост', 'репоста', 'репостов') }}</span>{% endif %}
+        </div>
+        <p class="post-text">{{ p.text|truncate(700) }}</p>
+        {% if p.reactions_text %}<p class="post-reactions">Реакции: {{ p.reactions_text }}</p>{% endif %}
+        {% if post_url(p) %}<a href="{{ post_url(p) }}" target="_blank" rel="noopener">Открыть в Telegram</a>{% endif %}
+      </article>
+    {% else %}
+      <p class="empty-text" style="margin-top: 16px">{{ period_text(days)|capitalize }} сообщений нет.</p>
+    {% endfor %}
+  </div>
+  {% if pages > 1 %}
+    <nav class="pager" aria-label="Страницы">
+      {% if page > 1 %}<a href="{{ same_page(page=page - 1) }}">Предыдущая страница</a>{% endif %}
+      <span class="current">Страница {{ page }} из {{ pages }}</span>
+      {% if page < pages %}<a href="{{ same_page(page=page + 1) }}">Следующая страница</a>{% endif %}
+    </nav>
+  {% endif %}
+{%- endmacro %}
+
+{% macro list_controls(total, order, export_params) -%}
+  <div class="list-head">
+    <p class="section-note" style="margin: 0">{{ num(total) }} {{ plural(total, 'сообщение', 'сообщения', 'сообщений') }} {{ period_text(days) }}.</p>
+    <div class="toolbar" style="gap: 12px">
+      <nav class="segmented" aria-label="Порядок">
+        <a href="{{ same_page(order=None, page=None) }}" {% if order != 'views' %}aria-current="true"{% endif %}>Сначала новые</a>
+        <a href="{{ same_page(order='views', page=None) }}" {% if order == 'views' %}aria-current="true"{% endif %}>Самые просматриваемые</a>
+      </nav>
+      <a class="btn btn-outline btn-small" href="{{ u('export_csv', name='messages', **export_params) }}">Скачать CSV</a>
+    </div>
+  </div>
+{%- endmacro %}
+
+{% macro trend_row(t, link=True) -%}
+  {% set h = config.TREND_WINDOW_HOURS %}
+  <article class="trend is-{{ t.status }}">
+    <div>
+      <h3 class="trend-name">
+        {% if link and t.kind == 'topic' %}<a href="{{ u('topic_page', name=t.name) }}">{{ t.name }}</a>{% else %}{{ t.name }}{% endif %}
+      </h3>
+      <span class="status">{{ STATUS_RU[t.status] }}</span>
+    </div>
+    <div class="prob">
+      <div class="prob-value">{{ t.probability|int }}%</div>
+      <div class="prob-label">вероятность роста за 24 часа</div>
+    </div>
+    <dl class="metrics">
+      <div class="metric">
+        <dt>Постов за последние {{ h }} ч</dt>
+        <dd>{{ t.mentions }} <span class="was">в среднем было {{ num(t.base_mentions, 1) }}{% if t.mention_growth is not none %}, {{ pct(t.mention_growth) }}{% endif %}</span></dd>
+      </div>
+      <div class="metric">
+        <dt>Крупных каналов пишут</dt>
+        <dd>{{ t.influencers }} <span class="was">в среднем было {{ num(t.base_influencers, 1) }}</span></dd>
+      </div>
+      <div class="metric">
+        <dt>Вовлечённость на 100 просмотров</dt>
+        <dd>{{ num(t.er, 1) }} <span class="was">было {{ num(t.base_er, 1) }}{% if t.er_growth is not none %}, {{ pct(t.er_growth) }}{% endif %}</span></dd>
+      </div>
+    </dl>
+    <div class="spark chart" tabindex="0"
+         data-chart='{{ {"type": "line", "compact": true, "values": t.series, "title": "Постов по окнам " ~ h ~ " ч за 7 дней", "unit": ["пост", "поста", "постов"], "windowHours": h}|tojson }}'></div>
+    <p class="trend-text">{{ t.justification }}</p>
+    <p class="source">{{ source_text(t.source) }}</p>
+  </article>
+{%- endmacro %}
+
+{% macro reactions_table(stats, full=False) -%}
+  {% if stats %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Реакция</th><th>Всего</th>
+            {% if full %}<th class="num">Доля</th>{% endif %}
+            <th class="num">На посты</th><th class="num">В группах</th><th class="num">На комментарии</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in stats %}
+            <tr>
+              <td class="name">{{ r.name }}</td>
+              <td>{{ bar(r.total, r.bar) }}</td>
+              {% if full %}<td class="num">{{ num(r.share, 1) }}%</td>{% endif %}
+              <td class="num">{{ num(r.posts) }}</td>
+              <td class="num">{{ num(r.groups) }}</td>
+              <td class="num">{{ num(r.comments) }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="empty-text">{{ period_text(days)|capitalize }} реакций нет.</p>
+  {% endif %}
+{%- endmacro %}
+
+{% macro hide_button(phrase) -%}
+  <form method="post" action="{{ url_for('keyword_hide') }}" class="inline-form">
+    <input type="hidden" name="phrase" value="{{ phrase }}">
+    <input type="hidden" name="back" value="{{ request.full_path }}">
+    <button class="link-button is-quiet" type="submit" aria-label="Скрыть «{{ phrase }}»">Скрыть</button>
+  </form>
+{%- endmacro %}
